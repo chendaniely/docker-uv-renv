@@ -28,9 +28,9 @@ flowchart LR
 ## Start
 
 1. Make an ssh key if you don't have one: `ssh-keygen -t ed25519`
-2. `make build`
-3. `make up`
-4. `make shell` opens a terminal in the container, in `/workspace`
+2. `make up` downloads the image from Docker Hub and starts the container.
+   If it can't download the image, it builds it.
+3. `make shell` opens a terminal in the container, in `/workspace`
    - Or log in over ssh: `make ssh`, then `cd /workspace` (see below optional step)
 
 `/workspace` is this folder: change a file in one and it changes in the other.
@@ -65,10 +65,29 @@ renv::snapshot()
 
 Then `make build` and `make up` on your computer,
 and commit `pyproject.toml`, `uv.lock`, `DESCRIPTION` and `renv.lock`.
+When you push, GitHub publishes a new image (see below).
+`git pull origin main` (or your branch) to get its tag in `docker-compose.yml`.
 
 If an R package won't install,
 `renv::sysreqs("tidyr")` lists the Ubuntu packages it needs.
 Add them to the `Dockerfile`.
+
+## Publish the image
+
+`.github/workflows/publish-dockerhub.yml` runs when you push a change
+to the `Dockerfile`, a file it copies, or the workflow itself,
+or when you run it from the Actions tab.
+GitHub builds the image for Intel/AMD and ARM,
+publishes it on Docker Hub,
+and commits its `sha-` tag to `docker-compose.yml`.
+
+It needs two repository secrets: `DOCKER_USERNAME` and `DOCKER_PASSWORD`.
+Put a Docker Hub access token in `DOCKER_PASSWORD`, not your password:
+it will be renamed `DOCKERHUB_TOKEN`
+([#68](https://github.com/UBC-DSCI/reproducible-and-trustworthy-workflows-for-data-science/issues/68)).
+
+Use a `sha-` tag, not `latest`:
+Docker reuses the copy of `latest` you already have, so it can be old.
 
 ## Render the reports
 
@@ -82,17 +101,23 @@ The HTML and PDF files go in `reports/`.
   Docker made it because the key didn't exist yet.
   Delete the folder, make the key, try again.
 - Your key has a different name: change it in `docker-compose.yml`.
-- Positron says the host key changed: you rebuilt the image.
+- Positron says the host key changed: the image changed.
   Run `ssh-keygen -R "[localhost]:2222"`, then connect again.
 
 ## Run one command with `docker run`
 
 `make up` runs the image's `CMD`, the ssh server.
-Type a command after the image name and it runs instead:
+Type a command after the image name and it runs instead.
+Use the image name from `docker-compose.yml`:
 
 ```bash
+# built on your computer (make build)
 docker run --rm -it docker-uv-renv bash    # bash, no ssh server. -it: so you can type
 docker run --rm -v "$PWD:/workspace" docker-uv-renv uv run quarto render
+
+# from Docker Hub, with the sha- tag from docker-compose.yml
+docker run --rm -it chendaniely/docker-uv-renv:sha-1a2b3c4 bash
+docker run --rm -v "$PWD:/workspace" chendaniely/docker-uv-renv:sha-1a2b3c4 uv run quarto render
 ```
 
 `-v` mounts this folder at `/workspace`, as `docker-compose.yml` does.
