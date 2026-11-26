@@ -2,9 +2,10 @@ services:
   analysis-env:
     build: .
     image: docker-uv-renv
-    # stdin_open and tty keeps CMD bash alive during compose up
+    # keep bash running after `docker compose up --detach`:
+    # without a terminal, bash exits at once and the container stops
     stdin_open: true # docker run -i
-    tty: true # docker run -t
+    tty: true        # docker run -t
     ports:
       # 2222 on your computer, 22 in the container.
       # "127.0.0.1:2222:22" stops others on the same Wi-Fi from reaching it.
